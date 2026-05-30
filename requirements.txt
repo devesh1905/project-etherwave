@@ -1,0 +1,7 @@
+sounddevice>=0.4.6
+numpy>=1.20.0
+websockets>=11.0
+qrcode>=7.4
+PyAudioWPatch>=0.2.12
+pycaw>=20181226
+comtypes>=1.2.0

@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Ultra-Low-Latency Lossless Audio Streamer - Stream bit-perfect uncompressed system audio over Wi-Fi.">
+    <title>Project EtherWave</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0B0C0D; /* Deep, matte, zero-contrast slate black */
+            --bg-surface: #111214; /* Flat matte dark surface */
+            --bg-card: #151619;
+            --border-color: rgba(255, 255, 255, 0.05); /* hairline border */
+            
+            --accent: #FF5500; /* Swedish Teenage-Engineering style active orange */
+            --accent-rgb: 255, 85, 0;
+            
+            --status-disconnected: #3F4043; /* Muted slate grey */
+            --status-connecting: #EAB308; /* Amber yellow */
+            --status-connected: #FF5500; /* Accent Orange */
+            --status-active: #FF5500;
+            
+            --text-main: #E5E7EB; /* Clean light gray */
+            --text-muted: #8E9196; /* Elegant cool gray */
+            --text-dark: #4B4D52; /* Deep slate gray */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            background-image: none; /* No heavy backgrounds, no gradients */
+        }
+
+        header {
+            width: 100%;
+            max-width: 520px;
+            padding: 50px 20px 20px 20px;
+            text-align: left; /* Clean Swiss layout left aligned */
+        }
+
+        .title-container {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        h1 {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--text-main);
+            margin-bottom: 0;
+            text-shadow: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .subtitle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-weight: 400;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        main {
+            width: 100%;
+            max-width: 520px;
+            padding: 0 20px 50px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            flex: 1;
+        }
+
+        /* Scandinavian Premium Cards */
+        .card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 6px; /* tight modern Scandinavian corners */
+            padding: 24px;
+            box-shadow: none; /* remove all drop shadows */
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Elegant status dot */
+        .status-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background-color: var(--status-disconnected);
+            box-shadow: none;
+            display: inline-block;
+        }
+
+        .state-disconnected .status-dot {
+            background-color: var(--status-disconnected);
+            box-shadow: none;
+        }
+        .state-connecting .status-dot {
+            background-color: var(--status-connecting);
+            box-shadow: none;
+            animation: pulse-dot 1s infinite alternate;
+        }
+        .state-connected .status-dot {
+            background-color: var(--status-connected);
+            box-shadow: none;
+        }
+        .state-active .status-dot {
+            background-color: var(--status-active);
+            box-shadow: none;
+        }
+
+        @keyframes pulse-dot {
+            0% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        /* Minimal flat control trigger with hairline border */
+        .action-button-container {
+            display: flex;
+            justify-content: flex-start;
+            padding: 5px 0;
+        }
+
+        .btn-stream {
+            font-family: 'JetBrains Mono', monospace;
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--text-muted);
+            padding: 10px 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: none;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            outline: none;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .btn-stream:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-stream:active {
+            transform: scale(0.98);
+        }
+
+        .btn-stream.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: none;
+            background: transparent;
+        }
+
+        .btn-icon {
+            display: inline-block;
+            font-size: 0.65rem;
+            line-height: 1;
+            margin-top: 0;
+        }
+
+        /* Visualizer floats directly on card base background */
+        .visualizer-container {
+            position: relative;
+            width: 100%;
+            height: 80px;
+            background: transparent; /* No container background */
+            border-radius: 0;
+            border: none; /* No border */
+            overflow: hidden;
+        }
+
+        #visualizer {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .visualizer-overlay {
+            display: none; /* Remove lossless text overlay */
+        }
+
+        /* Stereo meters simplified to ultra-thin line meters */
+        .meters-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 0;
+        }
+
+        .meter-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .meter-channel {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            width: 8px;
+            font-weight: 500;
+        }
+
+        .meter-bar-bg {
+            flex: 1;
+            height: 2px; /* razor thin line */
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 0;
+            overflow: hidden;
+            position: relative;
+            border: none;
+        }
+
+        .meter-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--accent);
+            border-radius: 0;
+            transition: width 0.06s cubic-bezier(0.1, 0.8, 0.3, 1);
+            box-shadow: none; /* Remove glow shadows */
+        }
+
+        /* Flat horizontal tech-spec grid for diagnostics */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 16px;
+        }
+
+        .stat-card {
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-title {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.6rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .stat-sub {
+            display: none; /* remove auxiliary descriptions */
+        }
+
+        /* Switch Toggle Styles - Teenage Engineering aesthetics */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 20px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--text-dark);
+            transition: 0.2s ease;
+            border-radius: 2px; /* tight industrial corners */
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--text-main);
+            transition: 0.2s ease;
+            border-radius: 1px;
+        }
+        .switch input:checked + .slider {
+            background-color: var(--accent);
+        }
+        .switch input:checked + .slider:before {
+            transform: translateX(18px);
+            background-color: #000; /* high contrast inner toggle indicator */
+        }
+
+        /* Calibration Instructions styled as subtle minimalist footnotes */
+        .info-card {
+            background: transparent;
+            border: none;
+            border-top: 1px solid var(--border-color);
+            padding: 16px 0 0 0;
+            gap: 12px;
+            border-radius: 0;
+        }
+
+        .info-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .info-icon {
+            display: none; /* strip out icons */
+        }
+
+        .info-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .info-step {
+            position: relative;
+            padding-left: 0;
+        }
+
+        .info-step::before {
+            display: none; /* remove checkmarks */
+        }
+
+        .info-step-num {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            font-weight: 500;
+            margin-right: 4px;
+        }
+
+        .code-snippet {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 1px 4px;
+            border-radius: 2px;
+            color: var(--text-main);
+            font-size: 0.7rem;
+        }
+
+        /* Footer */
+        footer {
+            font-family: 'JetBrains Mono', monospace;
+            text-align: left;
+            width: 100%;
+            max-width: 520px;
+            padding: 30px 20px;
+            font-size: 0.6rem;
+            color: var(--text-dark);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-top: auto;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 480px) {
+            header {
+                padding: 40px 15px 15px 15px;
+            }
+            main {
+                padding: 0 15px 40px 15px;
+            }
+            .card {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+<body class="state-disconnected">
+
+    <header>
+        <div class="title-container">
+            <h1>
+                Project EtherWave
+                <span class="status-dot" id="status-dot"></span>
+            </h1>
+            <div class="subtitle" id="status-text">Disconnected</div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Main Streaming Panel -->
+        <div id="main-panel" class="card">
+            <!-- Start / Stop Action Button -->
+            <div class="action-button-container">
+                <button id="btn-stream" class="btn-stream">
+                    <span class="btn-icon" id="btn-icon">▶</span>
+                    <span id="btn-text">Connect Stream</span>
+                </button>
+            </div>
+
+            <!-- Waveform Visualizer -->
+            <div class="visualizer-container">
+                <canvas id="visualizer" width="560" height="80"></canvas>
+            </div>
+
+            <!-- Stereo Audio Volume Meters -->
+            <div class="meters-container">
+                <div class="meter-row">
+                    <span class="meter-channel">L</span>
+                    <div class="meter-bar-bg">
+                        <div class="meter-bar-fill" id="meter-left"></div>
+                    </div>
+                </div>
+                <div class="meter-row">
+                    <span class="meter-channel">R</span>
+                    <div class="meter-bar-bg">
+                        <div class="meter-bar-fill" id="meter-right"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Playback Controls -->
+            <div class="controls-container" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); margin-top: 8px;">
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; color: var(--text-main); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">Dual Playback</span>
+                    <span style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">PC Speakers + Phone Output</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="chk-dual-playback">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <!-- Advanced technical spec grid for diagnostics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-title">Latency</span>
+                    <span class="stat-value" id="stat-latency">--</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-title">Buffer</span>
+                    <span class="stat-value" id="stat-buffer">--</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-title">Format</span>
+                    <span class="stat-value" id="stat-format">--</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-title">Bitrate</span>
+                    <span class="stat-value" id="stat-bitrate">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calibration Instructions styled as subtle minimalist footnotes -->
+        <div class="info-card">
+            <div class="info-title">System Calibration Guide</div>
+            <div class="info-steps">
+                <div class="info-step">
+                    <span class="info-step-num">01.</span> Match sample rate: <span class="code-snippet">mmsys.cpl</span> -> Speakers -> Advanced. Set to <span class="code-snippet">24-bit, 48000 Hz</span>.
+                </div>
+                <div class="info-step">
+                    <span class="info-step-num">02.</span> Bypass signal processing: inside Speakers Properties, check <span class="code-snippet">Disable all enhancements</span>.
+                </div>
+                <div class="info-step">
+                    <span class="info-step-num">03.</span> Low-jitter network: ensure both devices are connected to high-performance 5GHz local Wi-Fi.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        Project EtherWave • Powered by Web Audio API & WASAPI Loopback • Created by Devesh
+    </footer>
+
+    <script>
+        // High Performance Ring Buffer definition for Web Audio Thread
+        class RingBuffer {
+            constructor(capacity) {
+                this.capacity = capacity;
+                this.buffer = new Float32Array(capacity);
+                this.writePtr = 0;
+                this.readPtr = 0;
+                this.size = 0;
+            }
+            
+            write(array) {
+                const len = array.length;
+                if (this.size + len > this.capacity) {
+                    // Buffer overflow: discard oldest samples to catch up
+                    const overflow = (this.size + len) - this.capacity;
+                    this.discard(overflow);
+                }
+                
+                for (let i = 0; i < len; i++) {
+                    this.buffer[this.writePtr] = array[i];
+                    this.writePtr = (this.writePtr + 1) % this.capacity;
+                }
+                this.size += len;
+            }
+            
+            readTo(outputArray) {
+                const len = outputArray.length;
+                if (this.size < len) {
+                    return false;
+                }
+                for (let i = 0; i < len; i++) {
+                    outputArray[i] = this.buffer[this.readPtr];
+                    this.readPtr = (this.readPtr + 1) % this.capacity;
+                }
+                this.size -= len;
+                return true;
+            }
+            
+            discard(count) {
+                const toDiscard = Math.min(count, this.size);
+                this.readPtr = (this.readPtr + toDiscard) % this.capacity;
+                this.size -= toDiscard;
+            }
+        }
+
+        // Generate Audio Worklet script dynamically via Blob URL
+        const workletCode = `
+            ${RingBuffer.toString()}
+
+            class PCMPlayerProcessor extends AudioWorkletProcessor {
+                constructor() {
+                    super();
+                    this.capacity = 32768;
+                    this.leftBuffer = new RingBuffer(this.capacity);
+                    this.rightBuffer = new RingBuffer(this.capacity);
+                    this.playing = false;
+                    
+                    // Ultra low-latency target thresholds (48kHz) - optimized for network stability
+                    this.targetDepth = 1536; // ~32ms playout buffering
+                    this.maxDepth = 4096;    // ~85.3ms maximum ceiling
+                    
+                    this.port.onmessage = (event) => {
+                        const { left, right } = event.data;
+                        
+                        this.leftBuffer.write(left);
+                        this.rightBuffer.write(right);
+                        
+                        // Latency self-healing jump-ahead
+                        if (this.leftBuffer.size > this.maxDepth) {
+                            const discardCount = this.leftBuffer.size - this.targetDepth;
+                            this.leftBuffer.discard(discardCount);
+                            this.rightBuffer.discard(discardCount);
+                            this.port.postMessage({ type: 'resync' });
+                        }
+                    };
+                }
+                
+                process(inputs, outputs, parameters) {
+                    const output = outputs[0];
+                    const leftChannel = output[0];
+                    const rightChannel = output[1];
+                    
+                    if (!this.playing) {
+                        if (this.leftBuffer.size >= this.targetDepth) {
+                            this.playing = true;
+                        } else {
+                            leftChannel.fill(0);
+                            rightChannel.fill(0);
+                            return true;
+                        }
+                    }
+                    
+                    const len = leftChannel.length; // usually 128
+                    
+                    if (this.leftBuffer.size < len) {
+                        // Buffer underrun
+                        this.playing = false;
+                        leftChannel.fill(0);
+                        rightChannel.fill(0);
+                        this.port.postMessage({ type: 'underrun' });
+                    } else {
+                        this.leftBuffer.readTo(leftChannel);
+                        this.rightBuffer.readTo(rightChannel);
+                        
+                        // Send periodic statistics to main UI thread (throttled)
+                        if (Math.random() < 0.08) {
+                            this.port.postMessage({ 
+                                type: 'status', 
+                                queueSize: this.leftBuffer.size
+                            });
+                        }
+                    }
+                    
+                    return true;
+                }
+            }
+
+            registerProcessor('pcm-player-processor', PCMPlayerProcessor);
+        `;
+
+        const blob = new Blob([workletCode], { type: 'application/javascript' });
+        const workletUrl = URL.createObjectURL(blob);
+
+        // Core variables
+        let audioCtx = null;
+        let pcmWorkletNode = null;
+        let pcmProcessorNode = null; // Fallback script processor node
+        let ws = null;
+        let isStreamingActive = false;
+        
+        let sampleRate = 48000;
+        let channels = 2;
+        let blockSize = 512;
+        
+        let bytesReceivedSec = 0;
+        let lastBitrateUpdate = 0;
+        let underrunCount = 0;
+        let resyncCount = 0;
+
+        // ScriptProcessor Ring Buffers for Fallback Mode (Highly optimized for insecure HTTP mobile clients)
+        let leftFallbackBuffer = new RingBuffer(32768);
+        let rightFallbackBuffer = new RingBuffer(32768);
+        let fallbackPlaying = false;
+        let fallbackTargetDepth = 3072; // ~64ms playout buffer for rock-solid stability
+        let fallbackMaxDepth = 8192;    // Self-healing threshold to prevent latency build-up
+
+        // UI references
+        const btnStream = document.getElementById('btn-stream');
+        const btnIcon = document.getElementById('btn-icon');
+        const btnText = document.getElementById('btn-text');
+        const statusBadge = document.getElementById('status-badge');
+        const statusText = document.getElementById('status-text');
+        
+        const statLatency = document.getElementById('stat-latency');
+        const statBuffer = document.getElementById('stat-buffer');
+        const statFormat = document.getElementById('stat-format');
+        const statBitrate = document.getElementById('stat-bitrate');
+        
+        const meterLeft = document.getElementById('meter-left');
+        const meterRight = document.getElementById('meter-right');
+        const chkDualPlayback = document.getElementById('chk-dual-playback');
+        
+        // Canvas waveform rendering
+        const canvas = document.getElementById('visualizer');
+        const canvasCtx = canvas.getContext('2d');
+        let currentWaveform = new Float32Array(512);
+
+        // Auto-resize canvas for sharp rendering
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Waveform Animation Loop
+        function animateWaveform() {
+            requestAnimationFrame(animateWaveform);
+            
+            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw baseline grid
+            canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+            canvasCtx.lineWidth = 1;
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(0, canvas.height / 2);
+            canvasCtx.lineTo(canvas.width, canvas.height / 2);
+            canvasCtx.stroke();
+            
+            if (!isStreamingActive) {
+                // Flat line when idle
+                canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                canvasCtx.lineWidth = 1;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(0, canvas.height / 2);
+                canvasCtx.lineTo(canvas.width, canvas.height / 2);
+                canvasCtx.stroke();
+                return;
+            }
+            
+            // Draw active razor-thin matte accent waveform
+            canvasCtx.strokeStyle = 'rgba(255, 85, 0, 0.8)';
+            canvasCtx.lineWidth = 1.0;
+            canvasCtx.shadowBlur = 0;
+            canvasCtx.shadowColor = 'transparent';
+            canvasCtx.beginPath();
+            
+            // Downsample for rendering maximum performance (reduces main thread draw overhead)
+            const step = 4;
+            const sliceWidth = (canvas.width / currentWaveform.length) * step;
+            let x = 0;
+            
+            for (let i = 0; i < currentWaveform.length; i += step) {
+                const v = currentWaveform[i];
+                // Scale amp amplitude slightly for visualization clarity
+                const y = (v * 1.5 * canvas.height / 2) + canvas.height / 2;
+                
+                if (i === 0) {
+                    canvasCtx.moveTo(x, y);
+                } else {
+                    canvasCtx.lineTo(x, y);
+                }
+                
+                x += sliceWidth;
+            }
+            
+            canvasCtx.stroke();
+        }
+        animateWaveform();
+
+        // Smoothly update stereo L/R db volume meters
+        function calculateAndRenderMeters(left, right) {
+            let sumL = 0;
+            let sumR = 0;
+            for (let i = 0; i < left.length; i++) {
+                sumL += left[i] * left[i];
+                sumR += right[i] * right[i];
+            }
+            const rmsL = Math.sqrt(sumL / left.length);
+            const rmsR = Math.sqrt(sumR / right.length);
+            
+            const dBL = 20 * Math.log10(Math.max(rmsL, 0.0001));
+            const dBR = 20 * Math.log10(Math.max(rmsR, 0.0001));
+            
+            // -40dB (silence) to 0dB (peak)
+            const pctL = Math.max(0, Math.min(100, ((dBL + 40) / 40) * 100));
+            const pctR = Math.max(0, Math.min(100, ((dBR + 40) / 40) * 100));
+            
+            meterLeft.style.width = pctL + '%';
+            meterRight.style.width = pctR + '%';
+        }
+
+        // Shared function to update latency UI values
+        function updateStatsUI(latencyMs, queueSize) {
+            statLatency.textContent = `${latencyMs.toFixed(1)} ms`;
+            statBuffer.textContent = `${queueSize} smpl`;
+        }
+
+        // Initialize AudioContext and appropriate AudioNode (Worklet with fallback to ScriptProcessor)
+        async function initializeAudioContext(targetSampleRate) {
+            if (audioCtx) return;
+            
+            console.log("Initializing Web Audio API at", targetSampleRate, "Hz");
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+                sampleRate: targetSampleRate,
+                latencyHint: 'interactive'
+            });
+            
+            let workletLoaded = false;
+            if (typeof audioCtx.audioWorklet !== 'undefined') {
+                try {
+                    await audioCtx.audioWorklet.addModule(workletUrl);
+                    workletLoaded = true;
+                    console.log("Audio Worklet registered successfully!");
+                } catch (e) {
+                    console.warn("AudioWorklet failed to load (CSP/HTTPS issue). Falling back to ScriptProcessorNode:", e);
+                }
+            } else {
+                console.log("AudioWorklet is undefined (Insecure context restriction). Falling back to ScriptProcessorNode.");
+            }
+            
+            if (workletLoaded) {
+                // Mode 1: High Performance AudioWorklet
+                pcmWorkletNode = new AudioWorkletNode(audioCtx, 'pcm-player-processor', {
+                    numberOfInputs: 0,
+                    numberOfOutputs: 1,
+                    outputChannelCount: [2]
+                });
+                
+                pcmWorkletNode.port.onmessage = (event) => {
+                    const data = event.data;
+                    if (data.type === 'status') {
+                        const queueSize = data.queueSize;
+                        const latencyMs = (queueSize / targetSampleRate) * 1000;
+                        updateStatsUI(latencyMs, queueSize);
+                    } else if (data.type === 'underrun') {
+                        underrunCount++;
+                        console.warn("Buffer underrun detected! Count:", underrunCount);
+                        updateState('connected'); // buff state visually
+                    } else if (data.type === 'resync') {
+                        resyncCount++;
+                        console.log("Jitter buffer auto-resynced (discarded excess). Total resyncs:", resyncCount);
+                    }
+                };
+                
+                pcmWorkletNode.connect(audioCtx.destination);
+                console.log("AudioWorklet connected to destination.");
+            } else {
+                // Mode 2: Ultra-Compatible ScriptProcessorNode Fallback (Works on ALL browsers/http)
+                console.log("Activating ScriptProcessorNode Fallback Engine...");
+                fallbackPlaying = false;
+                leftFallbackBuffer = new RingBuffer(16384);
+                rightFallbackBuffer = new RingBuffer(16384);
+                
+                // create processor (buffer size 512, 0 input channels, 2 output channels)
+                pcmProcessorNode = audioCtx.createScriptProcessor(512, 0, 2);
+                
+                pcmProcessorNode.onaudioprocess = (e) => {
+                    const outputBuffer = e.outputBuffer;
+                    const leftChannel = outputBuffer.getChannelData(0);
+                    const rightChannel = outputBuffer.getChannelData(1);
+                    
+                    if (!fallbackPlaying) {
+                        // Pre-buffering
+                        if (leftFallbackBuffer.size >= fallbackTargetDepth) {
+                            fallbackPlaying = true;
+                        } else {
+                            leftChannel.fill(0);
+                            rightChannel.fill(0);
+                            return;
+                        }
+                    }
+                    
+                    const len = leftChannel.length; // 512
+                    
+                    if (leftFallbackBuffer.size < len) {
+                        // Buffer underrun
+                        fallbackPlaying = false;
+                        leftChannel.fill(0);
+                        rightChannel.fill(0);
+                        underrunCount++;
+                        console.warn("Fallback underrun detected! Count:", underrunCount);
+                        updateState('connected');
+                    } else {
+                        // Copy from RingBuffers directly to outputs
+                        leftFallbackBuffer.readTo(leftChannel);
+                        rightFallbackBuffer.readTo(rightChannel);
+                        
+                        if (Math.random() < 0.08) {
+                            const queueSize = leftFallbackBuffer.size;
+                            const latencyMs = (queueSize / targetSampleRate) * 1000;
+                            updateStatsUI(latencyMs, queueSize);
+                        }
+                    }
+                };
+                
+                pcmProcessorNode.connect(audioCtx.destination);
+                console.log("ScriptProcessorNode connected to destination.");
+            }
+        }
+
+        function updateState(state) {
+            document.body.className = `state-${state}`;
+            if (state === 'disconnected') {
+                statusText.textContent = 'Disconnected';
+                btnIcon.textContent = '▶';
+                btnText.textContent = 'Connect Stream';
+                btnStream.className = 'btn-stream';
+                isStreamingActive = false;
+                
+                statLatency.textContent = '--';
+                statBuffer.textContent = '--';
+                statFormat.textContent = '--';
+                statBitrate.textContent = '--';
+                meterLeft.style.width = '0%';
+                meterRight.style.width = '0%';
+            } else if (state === 'connecting') {
+                statusText.textContent = 'Connecting...';
+                btnIcon.textContent = '■';
+                btnText.textContent = 'Disconnect';
+                btnStream.className = 'btn-stream active';
+            } else if (state === 'connected') {
+                statusText.textContent = 'Buffering...';
+                btnIcon.textContent = '■';
+                btnText.textContent = 'Disconnect';
+                btnStream.className = 'btn-stream active';
+            } else if (state === 'active') {
+                statusText.textContent = 'Streaming Active';
+                btnIcon.textContent = '■';
+                btnText.textContent = 'Disconnect';
+                btnStream.className = 'btn-stream active';
+                isStreamingActive = true;
+            }
+        }
+
+        // Set up WebSocket connection
+        function connectWebSocket() {
+            updateState('connecting');
+            
+            const host = window.location.hostname;
+            const wsUrl = `ws://${host}:9091`;
+            console.log("Opening WebSocket connection to", wsUrl);
+            
+            ws = new WebSocket(wsUrl);
+            ws.binaryType = 'arraybuffer';
+            
+            ws.onopen = () => {
+                console.log("WebSocket connected.");
+                updateState('connected');
+                lastBitrateUpdate = performance.now();
+            };
+            
+            ws.onclose = () => {
+                console.log("WebSocket closed.");
+                terminateStream();
+            };
+            
+            ws.onerror = (err) => {
+                console.error("WebSocket encountered error:", err);
+                terminateStream();
+            };
+            
+            ws.onmessage = async (event) => {
+                if (typeof event.data === 'string') {
+                    // JSON Welcome or Status message
+                    try {
+                        const msg = JSON.parse(event.data);
+                        if (msg.type === "welcome") {
+                            console.log("Received Welcome configuration:", msg);
+                            sampleRate = msg.sampleRate;
+                            channels = msg.channels;
+                            blockSize = msg.blockSize;
+                            statFormat.textContent = `${(sampleRate/1000).toFixed(1)}kHz 16-bit`;
+                            
+                            // Synchronize initial dual playback toggle state
+                            if (chkDualPlayback) {
+                                chkDualPlayback.checked = msg.dualPlayback;
+                            }
+                            
+                            // Setup Web Audio API (auto worklet or scriptprocessor)
+                            await initializeAudioContext(sampleRate);
+                        } else if (msg.type === "dual_playback_status") {
+                            console.log("Received Dual Playback Status update:", msg.enabled);
+                            if (chkDualPlayback) {
+                                chkDualPlayback.checked = msg.enabled;
+                            }
+                        }
+                    } catch (e) {
+                        console.error("Error parsing string message:", e);
+                    }
+                    return;
+                }
+                
+                // Binary PCM frame
+                if (event.data instanceof ArrayBuffer) {
+                    bytesReceivedSec += event.data.byteLength;
+                    
+                    // Parse int16 interleaved stereo audio
+                    const int16 = new Int16Array(event.data);
+                    const size = int16.length / 2;
+                    
+                    const left = new Float32Array(size);
+                    const right = new Float32Array(size);
+                    
+                    // Separation loop
+                    for (let i = 0; i < size; i++) {
+                        left[i] = int16[i * 2] / 32768.0;
+                        right[i] = int16[i * 2 + 1] / 32768.0;
+                    }
+                    
+                    // Waveform pointer
+                    currentWaveform = left;
+                    
+                    // Volume meters
+                    calculateAndRenderMeters(left, right);
+                    
+                    // Update streaming active state
+                    if ((pcmWorkletNode || pcmProcessorNode) && isStreamingActive === false) {
+                        updateState('active');
+                    }
+                    
+                    // Push to the appropriate audio player thread
+                    if (pcmWorkletNode) {
+                        // Worklet: Transfer array buffers zero-copy
+                        pcmWorkletNode.port.postMessage(
+                            { left, right }, 
+                            [left.buffer, right.buffer]
+                        );
+                    } else if (pcmProcessorNode) {
+                        // Fallback Processor: write directly to local RingBuffers
+                        leftFallbackBuffer.write(left);
+                        rightFallbackBuffer.write(right);
+                        
+                        // Self-healing jump-ahead for fallback mode to preserve low latency
+                        if (leftFallbackBuffer.size > fallbackMaxDepth) {
+                            const discardCount = leftFallbackBuffer.size - fallbackTargetDepth;
+                            leftFallbackBuffer.discard(discardCount);
+                            rightFallbackBuffer.discard(discardCount);
+                            resyncCount++;
+                            console.log("Fallback buffer auto-resynced. Total resyncs:", resyncCount);
+                        }
+                    }
+                    
+                    // Bandwidth calculation (every 1 sec)
+                    const now = performance.now();
+                    if (now - lastBitrateUpdate >= 1000) {
+                        const deltaSec = (now - lastBitrateUpdate) / 1000;
+                        const kbps = ((bytesReceivedSec * 8) / 1000) / deltaSec;
+                        statBitrate.textContent = `${(kbps / 1000).toFixed(2)} Mbps`;
+                        
+                        bytesReceivedSec = 0;
+                        lastBitrateUpdate = now;
+                    }
+                }
+            };
+        }
+
+        // Stop stream and clean up
+        function terminateStream() {
+            console.log("Terminating audio stream...");
+            
+            if (ws) {
+                ws.onclose = null;
+                ws.onerror = null;
+                ws.onmessage = null;
+                ws.close();
+                ws = null;
+            }
+            
+            // Clean up fallback states
+            fallbackPlaying = false;
+            if (leftFallbackBuffer) {
+                leftFallbackBuffer.discard(leftFallbackBuffer.size);
+            }
+            if (rightFallbackBuffer) {
+                rightFallbackBuffer.discard(rightFallbackBuffer.size);
+            }
+            
+            releaseWakeLock();
+            updateState('disconnected');
+        }
+
+        // Screen Wake Lock API to prevent mobile sleep and WebSocket throttling
+        let wakeLock = null;
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    console.log("Screen Wake Lock activated successfully!");
+                }
+            } catch (err) {
+                console.warn("Screen Wake Lock request failed:", err);
+            }
+        }
+
+        function releaseWakeLock() {
+            try {
+                if (wakeLock !== null) {
+                    wakeLock.release();
+                    wakeLock = null;
+                    console.log("Screen Wake Lock released.");
+                }
+            } catch (err) {
+                console.warn("Failed to release Screen Wake Lock:", err);
+            }
+        }
+
+        // Re-request wake lock if tab is minimized and brought back to focus
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLock !== null && document.visibilityState === 'visible') {
+                await requestWakeLock();
+            }
+        });
+
+        // Master play toggle button event
+        btnStream.addEventListener('click', async () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                terminateStream();
+            } else {
+                try {
+                    await requestWakeLock();
+                    connectWebSocket();
+                    
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        await audioCtx.resume();
+                    }
+                } catch (err) {
+                    console.error("Failed to start session:", err);
+                    alert("Error initiating stream. Please check connection and try again.");
+                    terminateStream();
+                }
+            }
+        });
+
+        // Dual Playback checkbox change event listener
+        if (chkDualPlayback) {
+            chkDualPlayback.addEventListener('change', () => {
+                const enabled = chkDualPlayback.checked;
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    console.log("Sending toggle_dual_playback:", enabled);
+                    ws.send(JSON.stringify({
+                        type: "toggle_dual_playback",
+                        enabled: enabled
+                    }));
+                } else {
+                    console.log("Not connected, dual playback state updated locally:", enabled);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
