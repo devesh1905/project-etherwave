@@ -54,7 +54,7 @@ The system captures audio at the kernel level using WASAPI loopback, packets it 
 
 ```mermaid
 graph TD
-    subgraph Windows PC (Host Server)
+    subgraph "Windows PC (Host Server)"
         A[Windows Audio Session API - WASAPI] -->|Loopback Record| B(PyAudioWPatch)
         B -->|PCM Float32 to Int16 Conversion| C(Python app.py)
         C -->|Web Server - Port 9090| D[Serve static index.html]
@@ -62,7 +62,7 @@ graph TD
         F(PyCaw API) <-->|Auto Mute / Dual Playback Control| C
     end
 
-    subgraph Client Device (Mobile Browser)
+    subgraph "Client Device (Mobile Browser)"
         D -->|HTTP Request| G[Browser Web Page UI]
         E -->|WebSockets connection| H[Ring Buffer]
         H -->|Audio Worklet / ScriptProcessor| I[Web Audio API DAC]
